@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Accurate Online - Journal Voucher API</title>
+    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+    <style>
+      html { box-sizing: border-box; overflow-y: scroll; }
+      *, *::before, *::after { box-sizing: inherit; }
+      body { margin: 0; background: #fafafa; }
+      .topbar-wrapper .link span { visibility: hidden; }
+      .page-header { padding: 18px 24px; background: #17324d; color: #fff; }
+      .page-header h1 { margin: 0 0 6px; font-size: 20px; }
+      .page-header p { margin: 0; color: #d7e2ec; font-size: 13px; }
+      #swagger-ui { max-width: 1440px; margin: 0 auto; }
+    </style>
+  </head>
+  <body>
+    <header class="page-header">
+      <h1>Accurate Online — Journal Voucher API</h1>
+      <p>Dokumentasi endpoint Journal Voucher berdasarkan spesifikasi Open API Accurate Online.</p>
+    </header>
+    <div id="swagger-ui"></div>
+    <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+    <script>
+      window.onload = function () {
+        window.ui = SwaggerUIBundle({
+          url: "./accurate_journal_voucher_openapi.yaml",
+          dom_id: "#swagger-ui",
+          deepLinking: true,
+          displayRequestDuration: true,
+          docExpansion: "list",
+          filter: true,
+          presets: [SwaggerUIBundle.presets.apis],
+          layout: "BaseLayout"
+        });
+      };
+    </script>
+  </body>
+</html>

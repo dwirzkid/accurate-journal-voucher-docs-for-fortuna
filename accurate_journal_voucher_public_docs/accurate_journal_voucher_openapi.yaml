@@ -1,0 +1,510 @@
+openapi: 3.0.3
+info:
+  title: Accurate Online - Journal Voucher API
+  version: 1.0.0
+  description: |
+    Dokumentasi endpoint **Jurnal Umum (Journal Voucher)** dari Accurate Online Public API.
+
+    Dokumen ini hanya memuat lima endpoint pada kelompok `/api/journal-voucher`:
+    membuat/mengubah satu jurnal, membuat/mengubah banyak jurnal, melihat daftar,
+    melihat detail, dan menghapus jurnal.
+
+    Sumber spesifikasi: Accurate Online Open API JSON, versi sumber 1.6297.5300.
+    Deskripsi field, parameter, scope OAuth, dan batas bulk mengikuti spesifikasi resmi.
+
+    **Catatan autentikasi:** header `X-Session-ID` hanya dibutuhkan jika menggunakan
+    metode otorisasi OAuth. Nilainya berasal dari response API `/api/open-db.do`.
+    Endpoint autentikasi tersebut sengaja tidak dimasukkan karena cakupan dokumen ini
+    hanya Journal Voucher.
+servers:
+  - url: https://{cloudServerCode}.accurate.id/accurate
+    description: API Accurate Online
+    variables:
+      cloudServerCode:
+        default: zeus
+        description: Kode subdomain server Accurate. Untuk AOL Private Cloud, gunakan kode subdomain milik perusahaan.
+tags:
+  - name: Journal Voucher
+    description: Operasi Jurnal Umum pada Accurate Online.
+
+paths:
+  /api/journal-voucher/save.do:
+    post:
+      tags: [Journal Voucher]
+      operationId: saveJournalVoucher
+      summary: Membuat atau mengubah satu Jurnal Umum
+      description: |
+        Membuat data Jurnal Umum baru atau mengubah data yang sudah ada.
+
+        Untuk membuat jurnal baru, kirim `transDate` dan `detailJournalVoucher`.
+        Untuk mengubah data yang sudah ada, sertakan ID transaksi atau detail yang
+        akan diperbarui sesuai ketentuan Accurate.
+      security:
+        - accurateOAuth:
+            - journal_voucher_save
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JournalVoucher'
+            example:
+              transDate: '31/03/2016'
+              description: Contoh pencatatan jurnal umum
+              detailJournalVoucher:
+                - accountNo: '110101'
+                  amount: 100000
+                  amountType: DEBIT
+                  memo: Contoh jurnal debit
+                - accountNo: '410101'
+                  amount: 100000
+                  amountType: CREDIT
+                  memo: Contoh jurnal kredit
+      responses:
+        '200':
+          description: Success. Spesifikasi resmi tidak merinci struktur response pada bagian ini.
+
+  /api/journal-voucher/bulk-save.do:
+    post:
+      tags: [Journal Voucher]
+      operationId: bulkSaveJournalVoucher
+      summary: Membuat atau mengubah beberapa Jurnal Umum sekaligus
+      description: |
+        Membuat atau mengubah beberapa data Jurnal Umum dalam satu request.
+
+        **Batas maksimum: 100 data Jurnal Umum per request.**
+        Data jurnal dikirim di dalam properti `data` sebagai array. Setiap elemen
+        array menggunakan struktur yang sama dengan request `save.do`.
+      security:
+        - accurateOAuth:
+            - journal_voucher_save
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: array
+                  maxItems: 100
+                  description: Daftar Jurnal Umum yang akan dibuat atau diubah. Maksimal 100 data dalam satu request.
+                  items:
+                    $ref: '#/components/schemas/JournalVoucher'
+            example:
+              data:
+                - transDate: '31/03/2016'
+                  description: Contoh jurnal pertama
+                  detailJournalVoucher:
+                    - accountNo: '110101'
+                      amount: 100000
+                      amountType: DEBIT
+                    - accountNo: '410101'
+                      amount: 100000
+                      amountType: CREDIT
+                - transDate: '31/03/2016'
+                  description: Contoh jurnal kedua
+                  detailJournalVoucher:
+                    - accountNo: '110102'
+                      amount: 250000
+                      amountType: DEBIT
+                    - accountNo: '410102'
+                      amount: 250000
+                      amountType: CREDIT
+      responses:
+        '200':
+          description: Success. Spesifikasi resmi tidak merinci struktur response pada bagian ini.
+
+  /api/journal-voucher/list.do:
+    get:
+      tags: [Journal Voucher]
+      operationId: listJournalVouchers
+      summary: Melihat daftar Jurnal Umum
+      description: |
+        Mengambil daftar data Jurnal Umum. Hasil dapat dibatasi dengan parameter
+        pencarian, filter, pengurutan, dan pagination.
+
+        Parameter filter dengan akhiran `.op` menentukan operator filter, sedangkan
+        parameter `.val` menentukan nilainya. Untuk filter yang menerima lebih dari
+        satu nilai, Accurate mendukung indeks pada nama parameter, misalnya
+        `filter.transDate.val[0]` dan `filter.transDate.val[1]`.
+      security:
+        - accurateOAuth:
+            - journal_voucher_view
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - name: approvalStatusFilter
+          in: query
+          deprecated: true
+          required: false
+          description: Filter status persetujuan transaksi versi lama. Parameter ini ditandai deprecated pada spesifikasi Accurate.
+          schema:
+            type: string
+        - name: branchFilter
+          in: query
+          deprecated: true
+          required: false
+          description: Filter cabang versi lama. Parameter ini ditandai deprecated pada spesifikasi Accurate.
+          schema:
+            type: string
+        - name: fields
+          in: query
+          required: false
+          description: Daftar field yang ingin ditampilkan, dipisahkan dengan koma. Daftar field dapat dilihat dari response endpoint detail.
+          example: id,number,transDate
+          schema:
+            type: string
+        - name: filter.approvalStatus.op
+          in: query
+          required: false
+          description: Operator filter status persetujuan. Default EQUAL.
+          schema:
+            $ref: '#/components/schemas/ComparisonOperator'
+        - name: filter.approvalStatus.val
+          in: query
+          required: false
+          description: Nilai status persetujuan. Untuk beberapa nilai, gunakan indeks [n] pada nama parameter.
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [APPROVED, DRAFT, NEXTUSER_TOAPPROVED, REJECTED, UNAPPROVED]
+        - name: filter.branchId.op
+          in: query
+          required: false
+          description: Operator filter ID cabang. Default EQUAL.
+          schema:
+            $ref: '#/components/schemas/ComparisonOperator'
+        - name: filter.branchId.val
+          in: query
+          required: false
+          description: Nilai ID cabang. Untuk beberapa nilai, gunakan indeks [n] pada nama parameter.
+          schema:
+            type: array
+            items:
+              type: integer
+        - name: filter.keywords.op
+          in: query
+          required: false
+          description: Operator filter kata kunci. Default EQUAL.
+          schema:
+            $ref: '#/components/schemas/TextComparisonOperator'
+        - name: filter.keywords.val
+          in: query
+          required: false
+          description: Nilai kata kunci yang akan dicari. Untuk beberapa nilai, gunakan indeks [n] pada nama parameter.
+          schema:
+            type: array
+            items:
+              type: string
+        - name: filter.lastUpdate.op
+          in: query
+          required: false
+          description: Operator filter waktu perubahan data. Default EQUAL.
+          schema:
+            $ref: '#/components/schemas/ComparisonOperator'
+        - name: filter.lastUpdate.val
+          in: query
+          required: false
+          description: Waktu perubahan data, contoh 31/03/2016 18:30:43. Untuk beberapa nilai, gunakan indeks [n] pada nama parameter.
+          schema:
+            type: array
+            items:
+              type: string
+        - name: filter.number.op
+          in: query
+          required: false
+          description: Operator filter nomor transaksi. Default EQUAL.
+          schema:
+            $ref: '#/components/schemas/TextComparisonOperator'
+        - name: filter.number.val
+          in: query
+          required: false
+          description: Nomor transaksi yang difilter. Untuk beberapa nilai, gunakan indeks [n] pada nama parameter.
+          schema:
+            type: array
+            items:
+              type: string
+        - name: filter.transDate.op
+          in: query
+          required: false
+          description: Operator filter tanggal transaksi. Default EQUAL.
+          schema:
+            $ref: '#/components/schemas/ComparisonOperator'
+        - name: filter.transDate.val
+          in: query
+          required: false
+          description: Tanggal transaksi, contoh 31/03/2016. Untuk beberapa nilai, gunakan indeks [n] pada nama parameter.
+          schema:
+            type: array
+            items:
+              type: string
+        - name: keywords
+          in: query
+          deprecated: true
+          required: false
+          description: Kata kunci pencarian versi lama. Parameter ini ditandai deprecated pada spesifikasi Accurate.
+          schema:
+            type: string
+        - name: lastUpdateFilter
+          in: query
+          deprecated: true
+          required: false
+          description: Filter waktu perubahan data versi lama. Parameter ini ditandai deprecated pada spesifikasi Accurate.
+          schema:
+            type: string
+        - name: sp.page
+          in: query
+          required: false
+          description: Nomor halaman, dimulai dari 1.
+          example: 1
+          schema:
+            type: integer
+            minimum: 1
+        - name: sp.pageSize
+          in: query
+          required: false
+          description: Jumlah data per halaman. Default 20.
+          example: 20
+          schema:
+            type: integer
+        - name: sp.sort
+          in: query
+          required: false
+          description: Pengurutan berdasarkan field dan arah. Contoh name|asc;no|desc.
+          schema:
+            type: string
+        - name: transDateFilter
+          in: query
+          deprecated: true
+          required: false
+          description: Filter tanggal transaksi versi lama. Parameter ini ditandai deprecated pada spesifikasi Accurate.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success. Spesifikasi resmi tidak merinci struktur response pada bagian ini.
+
+  /api/journal-voucher/detail.do:
+    get:
+      tags: [Journal Voucher]
+      operationId: getJournalVoucherDetail
+      summary: Melihat detail satu Jurnal Umum
+      description: Melihat detail Jurnal Umum berdasarkan ID transaksi atau nomor transaksi.
+      security:
+        - accurateOAuth:
+            - journal_voucher_view
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: ID unik record Jurnal Umum. Spesifikasi Accurate menandai parameter ini wajib.
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/SessionId'
+        - name: number
+          in: query
+          required: false
+          description: Nomor transaksi; dijelaskan Accurate sebagai alternatif dari ID data.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success. Spesifikasi resmi tidak merinci struktur response pada bagian ini.
+
+  /api/journal-voucher/delete.do:
+    delete:
+      tags: [Journal Voucher]
+      operationId: deleteJournalVoucher
+      summary: Menghapus Jurnal Umum
+      description: Menghapus data Jurnal Umum berdasarkan ID atau nomor transaksi.
+      security:
+        - accurateOAuth:
+            - journal_voucher_delete
+      parameters:
+        - name: id
+          in: query
+          required: true
+          description: ID data Jurnal Umum yang akan dihapus. Spesifikasi Accurate menandai parameter ini wajib.
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/SessionId'
+        - name: number
+          in: query
+          required: false
+          description: Nomor transaksi; dijelaskan Accurate sebagai alternatif dari ID data.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success. Spesifikasi resmi tidak merinci struktur response pada bagian ini.
+
+components:
+  parameters:
+    SessionId:
+      name: X-Session-ID
+      in: header
+      required: false
+      description: |
+        Hanya diperlukan jika menggunakan metode otorisasi OAuth.
+        Nilai session diperoleh dari response API `/api/open-db.do`.
+      schema:
+        type: string
+  securitySchemes:
+    accurateOAuth:
+      type: oauth2
+      flows:
+        implicit:
+          authorizationUrl: https://account.accurate.id/oauth/authorize
+          scopes:
+            journal_voucher_view: Melihat transaksi Jurnal Umum
+            journal_voucher_save: Membuat atau mengubah transaksi Jurnal Umum
+            journal_voucher_delete: Menghapus transaksi Jurnal Umum
+  schemas:
+    JournalVoucher:
+      type: object
+      required:
+        - transDate
+        - detailJournalVoucher
+      properties:
+        transDate:
+          type: string
+          description: Tanggal pengakuan transaksi. Contoh format dari Accurate 31/03/2016.
+          example: '31/03/2016'
+        detailJournalVoucher:
+          type: array
+          description: Rincian baris jurnal umum.
+          items:
+            $ref: '#/components/schemas/JournalVoucherDetail'
+        branchId:
+          type: integer
+          description: ID record cabang yang ingin digunakan.
+        branchName:
+          type: string
+          description: Nama cabang yang ingin digunakan.
+        description:
+          type: string
+          description: Catatan tambahan untuk transaksi terkait.
+        id:
+          type: integer
+          description: ID internal transaksi. Diisi jika ingin mengubah atau mengidentifikasi data yang sudah ada.
+        number:
+          type: string
+          description: Nomor transaksi. Isi jika tidak menggunakan penomoran otomatis.
+        typeAutoNumber:
+          type: integer
+          description: ID record penomoran transaksi. Kosongkan jika menggunakan penomoran default.
+    JournalVoucherDetail:
+      type: object
+      required:
+        - accountNo
+        - amount
+        - amountType
+      properties:
+        accountNo:
+          type: string
+          description: Nomor akun perkiraan untuk baris jurnal.
+        amount:
+          type: number
+          description: Nilai jurnal dalam mata uang dasar. Maksimum 999 miliar dengan 6 digit desimal.
+        amountType:
+          type: string
+          description: Jenis nilai jurnal.
+          enum: [CREDIT, DEBIT]
+        _status:
+          type: string
+          description: Status untuk menghapus baris detail ketika mengubah transaksi.
+          enum: [delete]
+        customerNo:
+          type: string
+          description: Nomor identitas pelanggan.
+        dataClassification1Name:
+          type: string
+          description: Nama atau deskripsi Kategori Keuangan 1.
+        dataClassification2Name:
+          type: string
+          description: Nama atau deskripsi Kategori Keuangan 2.
+        dataClassification3Name:
+          type: string
+          description: Nama atau deskripsi Kategori Keuangan 3.
+        dataClassification4Name:
+          type: string
+          description: Nama atau deskripsi Kategori Keuangan 4.
+        dataClassification5Name:
+          type: string
+          description: Nama atau deskripsi Kategori Keuangan 5.
+        dataClassification6Name:
+          type: string
+          description: Nama atau deskripsi Kategori Keuangan 6.
+        dataClassification7Name:
+          type: string
+          description: Nama atau deskripsi Kategori Keuangan 7.
+        dataClassification8Name:
+          type: string
+          description: Nama atau deskripsi Kategori Keuangan 8.
+        dataClassification9Name:
+          type: string
+          description: Nama atau deskripsi Kategori Keuangan 9.
+        dataClassification10Name:
+          type: string
+          description: Nama atau deskripsi Kategori Keuangan 10.
+        departmentName:
+          type: string
+          description: Nama departemen untuk pencatatan cost/profit center.
+        employeeNo:
+          type: string
+          description: Nomor identitas karyawan.
+        id:
+          type: integer
+          description: ID internal detail. Dibutuhkan saat mengubah atau menghapus detail yang sudah ada.
+        memo:
+          type: string
+          description: Catatan tambahan untuk detail jurnal.
+        primeAmount:
+          type: number
+          description: Nilai jurnal dalam mata uang asing jika akun menggunakan mata uang selain mata uang dasar.
+        projectNo:
+          type: string
+          description: Nomor record project untuk pencatatan cost/profit center.
+        rate:
+          type: number
+          description: Kurs nilai tukar mata uang jika akun menggunakan mata uang asing.
+        subsidiaryType:
+          type: string
+          description: Jenis pihak terkait.
+          enum: [CUSTOMER, EMPLOYEE, VENDOR]
+        vendorNo:
+          type: string
+          description: Nomor identitas vendor.
+    ComparisonOperator:
+      type: string
+      enum:
+        - BETWEEN
+        - EMPTY
+        - EQUAL
+        - GREATER_EQUAL_THAN
+        - GREATER_THAN
+        - LESS_EQUAL_THAN
+        - LESS_THAN
+        - NOT_BETWEEN
+        - NOT_EMPTY
+        - NOT_EQUAL
+    TextComparisonOperator:
+      type: string
+      enum:
+        - BETWEEN
+        - CONTAIN
+        - EMPTY
+        - EQUAL
+        - GREATER_EQUAL_THAN
+        - GREATER_THAN
+        - LESS_EQUAL_THAN
+        - LESS_THAN
+        - NOT_BETWEEN
+        - NOT_EMPTY
+        - NOT_EQUAL
